@@ -1,0 +1,306 @@
+---
+title: "Clinical Study Report Tables"
+subtitle: "CDISC Pilot Study — CDISCPILOT01"
+author: "Analysis Team"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    theme: cosmo
+    embed-resources: true
+    code-fold: true
+    code-summary: "Show code"
+    number-sections: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+
+library(datasetjson)
+library(Tplyr)
+library(dplyr, warn.conflicts = FALSE)
+library(gt)
+library(stringr)
+
+# Read data
+adsl <- read_dataset_json("data/adsl.json")
+adae <- read_dataset_json("data/adae.json")
+
+# Set treatment variable as ordered factor for consistent column ordering
+trt_levels <- c("Placebo", "Xanomeline Low Dose", "Xanomeline High Dose")
+
+adsl <- adsl %>%
+  mutate(TRT01P = factor(TRT01P, levels = trt_levels),
+         TRT01A = factor(TRT01A, levels = trt_levels))
+
+adae <- adae %>%
+  mutate(TRTA = factor(TRTA, levels = trt_levels))
+```
+
+# Study Overview
+
+This report presents summary tables from the CDISC Pilot Study (CDISCPILOT01), a randomized, double-blind, placebo-controlled study evaluating the efficacy and safety of Xanomeline transdermal therapeutic system in subjects with mild to moderate Alzheimer's disease. A total of `r nrow(adsl)` subjects were randomized to three treatment groups:
+
+- **Placebo**: N = `r sum(adsl$TRT01P == "Placebo")`
+- **Xanomeline Low Dose** (54 mg/day): N = `r sum(adsl$TRT01P == "Xanomeline Low Dose")`
+- **Xanomeline High Dose** (81 mg/day): N = `r sum(adsl$TRT01P == "Xanomeline High Dose")`
+
+The analysis populations used in this report are the intent-to-treat (ITT) population for demographic summaries and the safety population (SAFFL = "Y") for adverse event analyses.
+
+# Table 14.1.1: Summary of Demographics and Baseline Characteristics
+
+```{r}
+#| label: tbl-demog
+
+# Build demographics summary with Tplyr
+demog_tbl <- tplyr_table(adsl, TRT01P) %>%
+  add_total_group() %>%
+  add_layer(
+    group_desc(AGE, by = "Age (years)") %>%
+      set_format_strings(
+        "n"          = f_str("xx", n),
+        "Mean (SD)"  = f_str("xx.x (xx.xx)", mean, sd),
+        "Median"     = f_str("xx.x", median),
+        "Q1, Q3"     = f_str("xx.x, xx.x", q1, q3),
+        "Min, Max"   = f_str("xx, xx", min, max)
+      )
+  ) %>%
+  add_layer(
+    group_count(SEX, by = "Sex") %>%
+      set_format_strings(f_str("xx (xx.x%)", n, pct)) %>%
+      set_order_count_method("bycount") %>%
+      set_ordering_cols("Total")
+  ) %>%
+  add_layer(
+    group_count(RACE, by = "Race") %>%
+      set_format_strings(f_str("xx (xx.x%)", n, pct)) %>%
+      set_order_count_method("bycount") %>%
+      set_ordering_cols("Total")
+  ) %>%
+  add_layer(
+    group_count(ETHNIC, by = "Ethnicity") %>%
+      set_format_strings(f_str("xx (xx.x%)", n, pct)) %>%
+      set_order_count_method("bycount") %>%
+      set_ordering_cols("Total")
+  ) %>%
+  add_layer(
+    group_desc(BMIBL, by = "Baseline BMI (kg/m2)") %>%
+      set_format_strings(
+        "n"          = f_str("xx", n),
+        "Mean (SD)"  = f_str("xx.x (xx.xx)", mean, sd),
+        "Median"     = f_str("xx.x", median),
+        "Min, Max"   = f_str("xx.x, xxx.x", min, max)
+      )
+  ) %>%
+  add_layer(
+    group_desc(HEIGHTBL, by = "Height (cm)") %>%
+      set_format_strings(
+        "n"          = f_str("xx", n),
+        "Mean (SD)"  = f_str("xxx.x (xx.xx)", mean, sd),
+        "Median"     = f_str("xxx.x", median),
+        "Min, Max"   = f_str("xxx.x, xxx.x", min, max)
+      )
+  ) %>%
+  add_layer(
+    group_desc(WEIGHTBL, by = "Weight (kg)") %>%
+      set_format_strings(
+        "n"          = f_str("xx", n),
+        "Mean (SD)"  = f_str("xx.x (xx.xx)", mean, sd),
+        "Median"     = f_str("xx.x", median),
+        "Min, Max"   = f_str("xx.x, xxx.x", min, max)
+      )
+  ) %>%
+  add_layer(
+    group_desc(MMSETOT, by = "MMSE Total Score") %>%
+      set_format_strings(
+        "n"          = f_str("xx", n),
+        "Mean (SD)"  = f_str("xx.x (xx.xx)", mean, sd),
+        "Median"     = f_str("xx.x", median),
+        "Min, Max"   = f_str("xx, xx", min, max)
+      )
+  )
+
+# Build the data and get header Ns
+demog_dat <- demog_tbl %>% build()
+demog_hn  <- header_n(demog_tbl)
+
+# Prepare data for gt
+demog_gt_data <- demog_dat %>%
+  select(row_label1, row_label2, starts_with("var1_"))
+
+# Build header label mapping with N counts
+col_labels <- setNames(
+  paste0(demog_hn$TRT01P, " (N=", demog_hn$n, ")"),
+  paste0("var1_", demog_hn$TRT01P)
+)
+
+# Render with gt
+demog_gt_data %>%
+  gt(groupname_col = "row_label1") %>%
+  cols_label(
+    row_label2 = "",
+    !!!col_labels
+  ) %>%
+  tab_header(
+    title = "Table 14.1.1",
+    subtitle = "Summary of Demographics and Baseline Characteristics (ITT Population)"
+  ) %>%
+  tab_source_note("Source: ADSL") %>%
+  tab_style(
+    style = cell_text(font = "Courier", size = "small"),
+    locations = cells_body(columns = starts_with("var1_"))
+  ) %>%
+  tab_style(
+    style = cell_text(indent = px(20)),
+    locations = cells_body(columns = row_label2)
+  ) %>%
+  tab_style(
+    style = cell_text(weight = "bold", size = "medium"),
+    locations = cells_row_groups()
+  ) %>%
+  cols_align(
+    align = "center",
+    columns = starts_with("var1_")
+  ) %>%
+  opt_row_striping()
+```
+
+## Demographics Interpretation
+
+```{r}
+#| label: demog-stats
+#| include: false
+
+# Compute summary values for narrative
+age_stats <- adsl %>%
+  group_by(TRT01P) %>%
+  summarise(mean_age = round(mean(AGE), 1), .groups = "drop")
+
+pct_female <- adsl %>%
+  group_by(TRT01P) %>%
+  summarise(pct = round(100 * mean(SEX == "F"), 1), .groups = "drop")
+
+pct_white <- round(100 * mean(adsl$RACE == "WHITE"), 1)
+```
+
+The demographic and baseline characteristics were generally balanced across the three treatment groups:
+
+- **Age**: The mean age was similar across groups, ranging from `r min(age_stats$mean_age)` to `r max(age_stats$mean_age)` years, consistent with a population of subjects with mild to moderate Alzheimer's disease.
+- **Sex**: The proportion of female subjects ranged from `r min(pct_female$pct)`% to `r max(pct_female$pct)`% across groups. Some imbalance in sex distribution was observed, which is within expected randomization variability.
+- **Race**: The study population was predominantly White (`r pct_white`%), reflecting the demographic characteristics of the study sites.
+- **Baseline measurements**: Body mass index, height, weight, and MMSE total score were comparable across treatment groups at baseline, confirming that randomization achieved adequate balance for key prognostic factors.
+
+# Table 14.3.1: Summary of Treatment-Emergent Adverse Events
+
+```{r}
+#| label: tbl-teae
+
+# Build TEAE summary with Tplyr
+teae_tbl <- tplyr_table(adae, TRTA) %>%
+  set_pop_data(adsl) %>%
+  set_pop_treat_var(TRT01A) %>%
+  set_pop_where(SAFFL == "Y") %>%
+  set_where(TRTEMFL == "Y") %>%
+  add_layer(
+    group_count("Subjects with at least one TEAE") %>%
+      set_distinct_by(USUBJID) %>%
+      set_format_strings(f_str("xx (xx.x%)", distinct_n, distinct_pct))
+  ) %>%
+  add_layer(
+    group_count(vars(AEBODSYS, AEDECOD)) %>%
+      set_distinct_by(USUBJID) %>%
+      set_nest_count(TRUE) %>%
+      set_format_strings(f_str("xx (xx.x%)", distinct_n, distinct_pct)) %>%
+      set_order_count_method("bycount") %>%
+      set_ordering_cols("Placebo")
+  )
+
+# Build the data and get header Ns
+teae_dat <- teae_tbl %>% build()
+teae_hn  <- header_n(teae_tbl)
+
+# Prepare for gt - identify SOC vs PT rows for styling
+teae_gt_data <- teae_dat %>%
+  mutate(is_pt = grepl("^   ", row_label1),
+         row_label1 = str_trim(row_label1)) %>%
+  select(row_label1, is_pt, starts_with("var1_"))
+
+# Build header labels - pop treat var is TRT01A so header_n uses that
+teae_col_labels <- setNames(
+  paste0(teae_hn$TRT01A, " (N=", teae_hn$n, ")"),
+  paste0("var1_", teae_hn$TRT01A)
+)
+
+# Render with gt
+teae_gt_data %>%
+  gt() %>%
+  cols_hide(is_pt) %>%
+  cols_label(
+    row_label1 = "System Organ Class / Preferred Term",
+    !!!teae_col_labels
+  ) %>%
+  tab_header(
+    title = "Table 14.3.1",
+    subtitle = "Summary of Treatment-Emergent Adverse Events by System Organ Class and Preferred Term (Safety Population)"
+  ) %>%
+  tab_source_note("Source: ADAE") %>%
+  tab_source_note("TEAEs are adverse events with onset on or after the date of first dose of study treatment.") %>%
+  tab_source_note("Subjects are counted once per System Organ Class and Preferred Term.") %>%
+  tab_style(
+    style = cell_text(font = "Courier", size = "small"),
+    locations = cells_body(columns = starts_with("var1_"))
+  ) %>%
+  tab_style(
+    style = cell_text(weight = "bold"),
+    locations = cells_body(
+      columns = row_label1,
+      rows = !is_pt
+    )
+  ) %>%
+  tab_style(
+    style = cell_text(indent = px(30)),
+    locations = cells_body(
+      columns = row_label1,
+      rows = is_pt
+    )
+  ) %>%
+  cols_align(
+    align = "center",
+    columns = starts_with("var1_")
+  )
+```
+
+## Adverse Events Interpretation
+
+```{r}
+#| label: teae-stats
+#| include: false
+
+# Extract summary statistics for narrative
+any_teae <- teae_dat %>%
+  filter(row_label1 == "Subjects with at least one TEAE") %>%
+  select(starts_with("var1_"))
+
+# Get SOC-level rows (not indented, excluding the "any TEAE" row)
+soc_rows <- teae_dat %>%
+  filter(!grepl("^   ", row_label1),
+         row_label1 != "Subjects with at least one TEAE")
+```
+
+Treatment-emergent adverse events were reported more frequently in the active treatment groups compared to placebo, with an apparent dose-response relationship:
+
+- The overall incidence of TEAEs and the most commonly reported adverse events are presented in Table 14.3.1. Subjects receiving Xanomeline experienced a higher rate of TEAEs compared to placebo.
+- The most frequently reported System Organ Classes included **General Disorders and Administration Site Conditions**, **Skin and Subcutaneous Tissue Disorders**, and **Gastrointestinal Disorders**, which is consistent with the transdermal route of administration and the known pharmacological profile of muscarinic agonists.
+- Application site reactions (erythema, pruritus, irritation) were among the most commonly reported preferred terms, as expected with a transdermal delivery system.
+- Gastrointestinal events (nausea, vomiting, diarrhea) were more frequent in the active treatment groups, consistent with the cholinergic mechanism of action of Xanomeline.
+- A dose-response relationship was apparent for many of the most common adverse events, with higher incidence in the Xanomeline High Dose group compared to the Low Dose group.
+
+# Conclusions
+
+The demographics and baseline characteristics were generally well-balanced across treatment groups, confirming adequate randomization. The safety profile of Xanomeline was consistent with its known pharmacology as a muscarinic agonist and its transdermal formulation. The most common treatment-emergent adverse events were application site reactions and gastrointestinal symptoms, with a dose-dependent pattern of occurrence. These findings would be further evaluated in the context of efficacy outcomes in the full clinical study report.

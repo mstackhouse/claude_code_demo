@@ -1,0 +1,23 @@
+# R artifacts
+.Rhistory
+.Rdata
+.RDataTmp
+.Ruserdata
+
+# renv library (managed locally, lockfile is committed)
+renv/library/
+renv/staging/
+renv/sandbox/
+renv/cellar/
+renv/local/
+renv/lock/
+renv/python/
+
+# Quarto render artifacts
+_freeze/
+.quarto/
+*_files/
+*.html
+
+# OS
+.DS_Store
